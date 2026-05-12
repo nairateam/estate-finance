@@ -2,6 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { CreditCard, ChevronDown, CheckCircle2 } from 'lucide-react';
+import PageHeader from '@/components/shared/PageHeader';
+import BottomNav from '@/components/shared/BottomNav';
 
 interface Flat {
     id: string;
@@ -37,7 +40,6 @@ export default function PaymentForm() {
         fetch('/api/donations').then((r) => r.json()).then(setDonations);
     }, []);
 
-    // Auto-fill amount when type or donation changes
     useEffect(() => {
         if (type === 'maintenance') {
             setAmount(String(monthlyFee));
@@ -52,7 +54,6 @@ export default function PaymentForm() {
         e.preventDefault();
         setError('');
         setLoading(true);
-
         try {
             const res = await fetch('/api/payments', {
                 method: 'POST',
@@ -65,17 +66,10 @@ export default function PaymentForm() {
                     description: description || undefined,
                 }),
             });
-
             const data = await res.json();
-            console.log('Response:', res.status, data);
-
-            if (!res.ok) {
-                setError(data.error || 'Failed to record payment');
-                return;
-            }
-
+            if (!res.ok) { setError(data.error || 'Failed to record payment'); return; }
             setSuccess(true);
-            setTimeout(() => router.push('/admin'), 1500);
+            setTimeout(() => router.push('/admin/payments'), 1500);
         } catch {
             setError('Something went wrong. Please try again.');
         } finally {
@@ -85,150 +79,161 @@ export default function PaymentForm() {
 
     if (success) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
+            <div className="min-h-screen flex items-center justify-center px-4"
+                style={{ background: 'var(--color-page)' }}>
                 <div className="text-center">
-                    <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <span className="text-3xl">✓</span>
+                    <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
+                        style={{ background: 'var(--color-inflow-bg)' }}>
+                        <CheckCircle2 size={32} style={{ color: 'var(--color-inflow-strong)' }} />
                     </div>
-                    <h2 className="text-lg font-semibold text-gray-900">Payment recorded</h2>
-                    <p className="text-sm text-gray-400 mt-1">Redirecting to dashboard...</p>
+                    <h2 className="text-lg font-semibold" style={{ color: 'var(--color-text-base)' }}>
+                        Payment recorded
+                    </h2>
+                    <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted)' }}>
+                        Redirecting...
+                    </p>
                 </div>
             </div>
         );
     }
 
     return (
-        <main className="min-h-screen bg-gray-50">
-            {/* Header */}
-            <header className="bg-white border-b border-gray-100 px-4 py-4 flex items-center gap-3 sticky top-0 z-10">
-                <button
-                    onClick={() => router.back()}
-                    className="text-gray-400 hover:text-gray-600 transition-colors"
-                >
-                    ← Back
-                </button>
-                <h1 className="text-lg font-semibold text-gray-900">Record Payment</h1>
-            </header>
+        <main style={{ background: 'var(--color-page)', minHeight: '100vh' }}>
+            <PageHeader title="Record Payment" backHref="/admin/payments" />
 
-            <div className="max-w-lg mx-auto px-4 py-6">
-                <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="max-w-lg mx-auto px-4 py-6 space-y-5 bottom-safe">
 
-                    {/* Payment type toggle */}
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Payment type
-                        </label>
-                        <div className="inline-flex rounded-xl border border-gray-200 p-1 w-full">
-                            {(['maintenance', 'donation'] as const).map((t) => (
-                                <button
-                                    key={t}
-                                    type="button"
-                                    onClick={() => setType(t)}
-                                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors capitalize ${type === t
-                                        ? 'bg-gray-900 text-white'
-                                        : 'text-gray-500 hover:text-gray-700'
-                                        }`}
-                                >
-                                    {t}
-                                </button>
-                            ))}
-                        </div>
+                {/* Type toggle */}
+                <div>
+                    <label className="block text-xs font-semibold mb-2"
+                        style={{ color: 'var(--color-text-secondary)' }}>
+                        Payment type
+                    </label>
+                    <div className="flex rounded-xl p-1 gap-1"
+                        style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
+                        {(['maintenance', 'donation'] as const).map((t) => (
+                            <button key={t} type="button" onClick={() => setType(t)}
+                                className="flex-1 py-2.5 rounded-lg text-sm font-semibold capitalize transition-all"
+                                style={{
+                                    background: type === t ? 'var(--color-brand-bg)' : 'transparent',
+                                    color: type === t ? 'var(--color-brand-text)' : 'var(--color-text-muted)',
+                                }}>
+                                {t}
+                            </button>
+                        ))}
                     </div>
+                </div>
 
-                    {/* Flat selector */}
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                            Flat
-                        </label>
-                        <select
-                            value={flatId}
-                            onChange={(e) => setFlatId(e.target.value)}
-                            required
-                            className="w-full px-4 py-3 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 bg-white text-sm"
-                        >
+                {/* Flat selector */}
+                <div>
+                    <label className="block text-xs font-semibold mb-2"
+                        style={{ color: 'var(--color-text-secondary)' }}>
+                        Flat
+                    </label>
+                    <div className="relative">
+                        <select value={flatId} onChange={(e) => setFlatId(e.target.value)} required
+                            className="w-full px-4 py-3.5 rounded-xl text-sm appearance-none outline-none"
+                            style={{
+                                background: 'var(--color-surface)',
+                                border: '1px solid var(--color-border)',
+                                color: flatId ? 'var(--color-text-base)' : 'var(--color-text-hint)',
+                            }}>
                             <option value="">Select a flat...</option>
                             {flats.map((flat) => (
                                 <option key={flat.id} value={flat.id}>
                                     Flat {flat.flatNumber}
                                     {flat.tenantName ? ` — ${flat.tenantName}` : ''}
-                                    {flat.balance > 0 ? ` (Credit: ₦${flat.balance / 100})` : ''}
+                                    {flat.balance > 0 ? ` (Credit: ₦${(flat.balance / 100).toLocaleString()})` : ''}
                                 </option>
                             ))}
                         </select>
+                        <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                            style={{ color: 'var(--color-text-hint)' }} />
                     </div>
+                </div>
 
-                    {/* Donation selector (only when type is donation) */}
-                    {type === 'donation' && (
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                                Donation
-                            </label>
-                            <select
-                                value={donationId}
-                                onChange={(e) => setDonationId(e.target.value)}
-                                required
-                                className="w-full px-4 py-3 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 bg-white text-sm"
-                            >
+                {/* Donation selector */}
+                {type === 'donation' && (
+                    <div>
+                        <label className="block text-xs font-semibold mb-2"
+                            style={{ color: 'var(--color-text-secondary)' }}>
+                            Donation
+                        </label>
+                        <div className="relative">
+                            <select value={donationId} onChange={(e) => setDonationId(e.target.value)} required
+                                className="w-full px-4 py-3.5 rounded-xl text-sm appearance-none outline-none"
+                                style={{
+                                    background: 'var(--color-surface)',
+                                    border: '1px solid var(--color-border)',
+                                    color: donationId ? 'var(--color-text-base)' : 'var(--color-text-hint)',
+                                }}>
                                 <option value="">Select a donation...</option>
                                 {donations.map((d) => (
                                     <option key={d.id} value={d.id}>
-                                        {d.title} — ₦{d.amountPerFlat / 100}
+                                        {d.title} — ₦{(d.amountPerFlat / 100).toLocaleString()}
                                     </option>
                                 ))}
                             </select>
+                            <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                                style={{ color: 'var(--color-text-hint)' }} />
                         </div>
-                    )}
-
-                    {/* Amount */}
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                            Amount (₦)
-                        </label>
-                        <input
-                            type="number"
-                            value={amount}
-                            onChange={(e) => setAmount(e.target.value)}
-                            required
-                            min="1"
-                            placeholder="0"
-                            className="w-full px-4 py-3 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm"
-                        />
-                        {type === 'maintenance' && amount && parseFloat(amount) > monthlyFee && (
-                            <p className="text-xs text-blue-500 mt-1.5">
-                                ₦{(parseFloat(amount) - monthlyFee).toLocaleString()} will be added as credit
-                            </p>
-                        )}
                     </div>
+                )}
 
-                    {/* Description */}
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                            Note <span className="text-gray-400 font-normal">(optional)</span>
-                        </label>
-                        <input
-                            type="text"
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            placeholder="e.g. January payment"
-                            className="w-full px-4 py-3 rounded-xl border border-gray-200 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm"
-                        />
-                    </div>
-
-                    {error && (
-                        <div className="bg-red-50 text-red-600 text-sm px-4 py-3 rounded-xl">
-                            {error}
-                        </div>
+                {/* Amount */}
+                <div>
+                    <label className="block text-xs font-semibold mb-2"
+                        style={{ color: 'var(--color-text-secondary)' }}>
+                        Amount (₦)
+                    </label>
+                    <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)}
+                        required min="1" placeholder="0"
+                        className="w-full px-4 py-3.5 rounded-xl text-sm outline-none"
+                        style={{
+                            background: 'var(--color-surface)',
+                            border: '1px solid var(--color-border)',
+                            color: 'var(--color-text-base)',
+                        }} />
+                    {type === 'maintenance' && amount && parseFloat(amount) > monthlyFee && (
+                        <p className="text-xs mt-2 px-1" style={{ color: 'var(--color-info-strong)' }}>
+                            ₦{(parseFloat(amount) - monthlyFee).toLocaleString()} will be added as credit
+                        </p>
                     )}
+                </div>
 
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full bg-gray-900 text-white py-3.5 rounded-xl font-medium text-sm hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        {loading ? 'Recording...' : 'Record Payment'}
-                    </button>
-                </form>
+                {/* Note */}
+                <div>
+                    <label className="block text-xs font-semibold mb-2"
+                        style={{ color: 'var(--color-text-secondary)' }}>
+                        Note{' '}
+                        <span style={{ color: 'var(--color-text-hint)', fontWeight: 400 }}>(optional)</span>
+                    </label>
+                    <input type="text" value={description} onChange={(e) => setDescription(e.target.value)}
+                        placeholder="e.g. January payment"
+                        className="w-full px-4 py-3.5 rounded-xl text-sm outline-none"
+                        style={{
+                            background: 'var(--color-surface)',
+                            border: '1px solid var(--color-border)',
+                            color: 'var(--color-text-base)',
+                        }} />
+                </div>
+
+                {error && (
+                    <div className="px-4 py-3 rounded-xl text-sm"
+                        style={{ background: 'var(--color-outflow-bg)', color: 'var(--color-outflow-text)' }}>
+                        {error}
+                    </div>
+                )}
+
+                <button type="button" onClick={handleSubmit} disabled={loading || !flatId || !amount}
+                    className="w-full flex items-center justify-center gap-2 py-4 rounded-xl text-sm font-semibold transition-opacity disabled:opacity-50"
+                    style={{ background: 'var(--color-brand-bg)', color: 'var(--color-brand-text)' }}>
+                    <CreditCard size={16} />
+                    {loading ? 'Recording...' : 'Record Payment'}
+                </button>
             </div>
+
+            <BottomNav role="admin" active="/admin/payments" />
         </main>
     );
 }

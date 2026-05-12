@@ -2,30 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Handshake, ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import { formatAmount } from '@/lib/currency';
+import PageHeader from '@/components/shared/PageHeader';
+import BottomNav from '@/components/shared/BottomNav';
 
-interface Flat {
-    id: string;
-    flatNumber: string;
-    tenantName: string | null;
-}
-
-interface Payment {
-    id: string;
-    flatId: string;
-    amount: number;
-}
-
+interface Flat { id: string; flatNumber: string; tenantName: string | null; }
+interface Payment { id: string; flatId: string; amount: number; }
 interface Donation {
-    id: string;
-    title: string;
-    amountPerFlat: number;
-    createdAt: string;
-    payments: Payment[];
+    id: string; title: string; amountPerFlat: number;
+    createdAt: string; payments: Payment[];
 }
 
 export default function DonationsTracker() {
-    const router = useRouter();
     const [donations, setDonations] = useState<Donation[]>([]);
     const [flats, setFlats] = useState<Flat[]>([]);
     const [loading, setLoading] = useState(true);
@@ -35,146 +24,146 @@ export default function DonationsTracker() {
         Promise.all([
             fetch('/api/donations/tracker').then((r) => r.json()),
             fetch('/api/flats').then((r) => r.json()),
-        ]).then(([donationsData, flatsData]) => {
-            setDonations(donationsData);
-            setFlats(flatsData);
-            setLoading(false);
-        });
+        ]).then(([d, f]) => { setDonations(d); setFlats(f); setLoading(false); });
     }, []);
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <p className="text-sm text-gray-400">Loading...</p>
-            </div>
+            <main style={{ background: 'var(--color-page)', minHeight: '100vh' }}>
+                <PageHeader title="Donations" backHref="/admin" />
+                <div className="flex items-center justify-center py-20">
+                    <p className="text-sm" style={{ color: 'var(--color-text-hint)' }}>Loading...</p>
+                </div>
+            </main>
         );
     }
 
     return (
-        <main className="min-h-screen bg-gray-50">
-            <header className="bg-white border-b border-gray-100 px-4 py-4 flex items-center justify-between sticky top-0 z-10">
-                <div className="flex items-center gap-3">
-                    <button
-                        onClick={() => router.back()}
-                        className="text-gray-400 hover:text-gray-600 transition-colors"
-                    >
-                        ← Back
-                    </button>
-                    <h1 className="text-lg font-semibold text-gray-900">Donations</h1>
-                </div>
-                <a
-                    href="/admin/donations/new"
-                    className="bg-gray-900 text-white text-xs font-medium px-4 py-2 rounded-xl hover:bg-gray-700 transition-colors"
-                >
-                    + New
-                </a>
-            </header>
+        <main style={{ background: 'var(--color-page)', minHeight: '100vh' }}>
+            <PageHeader
+                title="Donations"
+                subtitle={`${donations.length} requests`}
+                backHref="/admin"
+                action={
+                    <a href="/admin/donations/new"
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold"
+                        style={{ background: 'var(--color-brand-bg)', color: 'var(--color-brand-text)' }}>
+                        <Plus size={14} /> New
+                    </a>
+                }
+            />
 
-            <div className="max-w-lg mx-auto px-4 py-6 space-y-4">
-                {donations.length === 0 && (
-                    <div className="text-center py-16">
-                        <span className="text-4xl block mb-3">🤝</span>
-                        <p className="text-sm text-gray-500">No donation requests yet</p>
-                        <a
-                            href="/admin/donations/new"
-                            className="inline-block mt-4 text-sm font-medium text-gray-900 underline underline-offset-2"
-                        >
-                            Create one
+            <div className="max-w-lg mx-auto px-4 py-6 space-y-3 bottom-safe">
+                {donations.length === 0 ? (
+                    <div className="text-center py-20">
+                        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
+                            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
+                            <Handshake size={28} style={{ color: 'var(--color-text-hint)' }} />
+                        </div>
+                        <p className="text-base font-semibold" style={{ color: 'var(--color-text-base)' }}>
+                            No donations yet
+                        </p>
+                        <p className="text-sm mt-1 mb-5" style={{ color: 'var(--color-text-muted)' }}>
+                            Create your first donation request
+                        </p>
+                        <a href="/admin/donations/new"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold"
+                            style={{ background: 'var(--color-brand-bg)', color: 'var(--color-brand-text)' }}>
+                            <Plus size={16} /> Create donation
                         </a>
                     </div>
-                )
-                }
-
-                {
+                ) : (
                     donations.map((donation) => {
                         const paidFlatIds = new Set(donation.payments.map((p) => p.flatId));
                         const paidCount = paidFlatIds.size;
-                        const totalCount = flats.length;
                         const collected = donation.payments.reduce((acc, p) => acc + p.amount, 0);
-                        const expected = donation.amountPerFlat * totalCount;
-                        const progress = Math.round((paidCount / totalCount) * 100);
+                        const expected = donation.amountPerFlat * flats.length;
+                        const progress = Math.round((paidCount / flats.length) * 100);
                         const isExpanded = expandedId === donation.id;
 
                         return (
-                            <div
-                                key={donation.id}
-                                className="bg-white rounded-2xl border border-gray-100 overflow-hidden"
-                            >
-                                {/* Summary row */}
-                                <button
-                                    onClick={() => setExpandedId(isExpanded ? null : donation.id)}
-                                    className="w-full px-5 py-4 text-left"
-                                >
-                                    <div className="flex items-start justify-between gap-3">
+                            <div key={donation.id} className="surface rounded-xl overflow-hidden">
+                                <button onClick={() => setExpandedId(isExpanded ? null : donation.id)}
+                                    className="w-full px-5 py-4 text-left">
+                                    <div className="flex items-start justify-between gap-3 mb-3">
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-sm font-semibold text-gray-900 truncate">
+                                            <p className="text-sm font-semibold truncate"
+                                                style={{ color: 'var(--color-text-base)' }}>
                                                 {donation.title}
                                             </p>
-                                            <p className="text-xs text-gray-400 mt-0.5">
+                                            <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
                                                 {formatAmount(donation.amountPerFlat)} per flat ·{' '}
                                                 {new Date(donation.createdAt).toLocaleDateString('en-NG', {
-                                                    day: 'numeric',
-                                                    month: 'short',
-                                                    year: 'numeric',
+                                                    day: 'numeric', month: 'short', year: 'numeric',
                                                 })}
                                             </p>
                                         </div>
-                                        <div className="text-right shrink-0">
-                                            <p className="text-sm font-semibold text-gray-900">
-                                                {paidCount}/{totalCount}
-                                            </p>
-                                            <p className="text-xs text-gray-400">paid</p>
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <span className="text-sm font-bold"
+                                                style={{ color: 'var(--color-text-base)' }}>
+                                                {paidCount}/{flats.length}
+                                            </span>
+                                            {isExpanded
+                                                ? <ChevronUp size={16} style={{ color: 'var(--color-text-hint)' }} />
+                                                : <ChevronDown size={16} style={{ color: 'var(--color-text-hint)' }} />
+                                            }
                                         </div>
                                     </div>
 
                                     {/* Progress bar */}
-                                    <div className="mt-3">
-                                        <div className="flex justify-between text-xs text-gray-400 mb-1">
-                                            <span>{formatAmount(collected)} collected</span>
-                                            <span>{progress}%</span>
-                                        </div>
-                                        <div className="w-full bg-gray-100 rounded-full h-1.5">
-                                            <div
-                                                className="bg-gray-900 h-1.5 rounded-full transition-all"
-                                                style={{ width: `${progress}%` }}
-                                            />
-                                        </div>
-                                        <p className="text-xs text-gray-400 mt-1">
-                                            of {formatAmount(expected)} expected
+                                    <div className="w-full rounded-full h-1.5 mb-1"
+                                        style={{ background: 'var(--color-border)' }}>
+                                        <div className="h-1.5 rounded-full transition-all"
+                                            style={{
+                                                width: `${progress}%`,
+                                                background: progress === 100
+                                                    ? 'var(--color-inflow-strong)'
+                                                    : 'var(--color-brand-light)',
+                                            }} />
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                                            {formatAmount(collected)} collected
+                                        </p>
+                                        <p className="text-xs" style={{ color: 'var(--color-text-hint)' }}>
+                                            of {formatAmount(expected)}
                                         </p>
                                     </div>
-
-                                    <p className="text-xs text-gray-400 mt-2 text-right">
-                                        {isExpanded ? '▲ Hide' : '▼ Show'} per flat status
-                                    </p>
                                 </button>
 
                                 {/* Per-flat breakdown */}
                                 {isExpanded && (
-                                    <div className="border-t border-gray-100 px-5 py-3">
-                                        <div className="grid grid-cols-2 gap-2">
+                                    <div className="px-5 pb-4 pt-1"
+                                        style={{ borderTop: '1px solid var(--color-border)' }}>
+                                        <div className="grid grid-cols-2 gap-2 mt-3">
                                             {flats.map((flat) => {
                                                 const hasPaid = paidFlatIds.has(flat.id);
                                                 return (
-                                                    <div
-                                                        key={flat.id}
-                                                        className={`flex items-center justify-between rounded-xl px-3 py-2 ${hasPaid ? 'bg-green-50' : 'bg-red-50'
-                                                            }`}
-                                                    >
+                                                    <div key={flat.id}
+                                                        className="flex items-center justify-between rounded-xl px-3 py-2.5"
+                                                        style={{
+                                                            background: hasPaid
+                                                                ? 'var(--color-inflow-bg)'
+                                                                : 'var(--color-outflow-bg)',
+                                                        }}>
                                                         <div>
-                                                            <p className="text-xs font-semibold text-gray-800">
+                                                            <p className="text-xs font-bold"
+                                                                style={{ color: 'var(--color-text-base)' }}>
                                                                 {flat.flatNumber}
                                                             </p>
                                                             {flat.tenantName && (
-                                                                <p className="text-xs text-gray-400 truncate max-w-[80px]">
+                                                                <p className="text-xs truncate max-w-[80px]"
+                                                                    style={{ color: 'var(--color-text-muted)' }}>
                                                                     {flat.tenantName}
                                                                 </p>
                                                             )}
                                                         </div>
-                                                        <span
-                                                            className={`text-xs font-medium ${hasPaid ? 'text-green-600' : 'text-red-400'
-                                                                }`}
-                                                        >
+                                                        <span className="text-xs font-bold"
+                                                            style={{
+                                                                color: hasPaid
+                                                                    ? 'var(--color-inflow-strong)'
+                                                                    : 'var(--color-outflow-strong)',
+                                                            }}>
                                                             {hasPaid ? '✓' : '✗'}
                                                         </span>
                                                     </div>
@@ -186,8 +175,10 @@ export default function DonationsTracker() {
                             </div>
                         );
                     })
-                }
-            </div >
-        </main >
+                )}
+            </div>
+
+            <BottomNav role="admin" active="/admin/donations" />
+        </main>
     );
 }
